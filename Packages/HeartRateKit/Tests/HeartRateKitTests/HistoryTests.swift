@@ -124,6 +124,52 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         #expect(!window.isLive)
     }
 
+    @Test("Later shows every session on the way back to the present", arguments: [
+        (.tenMinutes, 700), (.tenMinutes, 850), (.tenMinutes, 1_500),
+        (.hour, 3_700), (.hour, 5_100), (.hour, 9_000),
+    ] as [(TimelineSpan, Double)])
+    func laterMissesNothing(span: TimelineSpan, secondsAgo: Double) throws {
+        let sessions = [midnight - 50_000, midnight + 50_000 - secondsAgo]
+        for start in sessions { try temporary.record(at: stride(from: start, to: start + 600, by: 10)) }
+        var window = TimelineWindow(span: span)
+        while true {
+            let before = window
+            window.goEarlier(in: temporary.history, now: now)
+            if window == before { break }
+        }
+        var seen = Set(temporary.history.samples(in: window.interval(now: now)).map(\.time))
+        while !window.isLive {
+            window.goLater(in: temporary.history, now: now)
+            seen.formUnion(temporary.history.samples(in: window.interval(now: now)).map(\.time))
+        }
+        // At most the few minutes that Later makes up for, and never a whole session.
+        #expect(seen.count >= 120 - 18)
+    }
+
+    @Test("A shorter graph shows all of a day's last session, and Later then goes on to the next")
+    func dayToHour() throws {
+        let yesterday = midnight - 40_000
+        try temporary.record(at: stride(from: yesterday, to: yesterday + 1_200, by: 1))
+        try temporary.record(at: stride(from: midnight + 30_000, to: midnight + 31_200, by: 1))
+        var window = TimelineWindow(span: .day)
+        window.goEarlier(in: temporary.history, now: now, calendar: utc)
+        window.show(.hour, in: temporary.history, now: now, calendar: utc)
+        #expect(temporary.history.samples(in: window.interval(now: now)).count == 1_200)
+        window.goLater(in: temporary.history, now: now, calendar: utc)
+        #expect(temporary.history.samples(in: window.interval(now: now)).first == .at(midnight + 30_000))
+    }
+
+    @Test("Choosing Day keeps to the day of the readings on screen", arguments: [-2_400.0, -1])
+    func dayAcrossMidnight(lastReading: Double) throws {
+        try temporary.record(at: [midnight + lastReading])
+        let now = Date(timeIntervalSince1970: midnight + 4_200)
+        var window = TimelineWindow(span: .hour)
+        window.goEarlier(in: temporary.history, now: now, calendar: utc)
+        window.show(.day, in: temporary.history, now: now, calendar: utc)
+        #expect(!window.isLive)
+        #expect(temporary.history.samples(in: window.interval(now: now, calendar: utc)).count == 1)
+    }
+
     @Test("Earlier and Later skip the time with no readings")
     func skipsGaps() throws {
         try temporary.record(at: [100, 101])
@@ -147,7 +193,7 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         #expect(!window.isLive)
         window.goLater(in: temporary.history, now: now, calendar: utc)
         #expect(window.isLive)
-        window.show(.tenMinutes, now: now, calendar: utc)
+        window.show(.tenMinutes, in: temporary.history, now: now, calendar: utc)
         #expect(window.interval(now: now).end == now)
     }
 
@@ -159,8 +205,8 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         window.goEarlier(in: temporary.history, now: now, calendar: utc)
         window.goEarlier(in: temporary.history, now: now, calendar: utc)
         window.goLater(in: temporary.history, now: now, calendar: utc)
-        window.show(.hour, now: now, calendar: utc)
-        #expect(temporary.history.samples(in: window.interval(now: now).extended(by: 1)) == [.at(midnight - 2 * day + 9_000)])
+        window.show(.hour, in: temporary.history, now: now, calendar: utc)
+        #expect(temporary.history.samples(in: window.interval(now: now)) == [.at(midnight - 2 * day + 9_000)])
     }
 
     @Test("Choosing Day while looking at earlier today returns to the present")
@@ -169,7 +215,7 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         var window = TimelineWindow(span: .tenMinutes)
         window.goEarlier(in: temporary.history, now: now, calendar: utc)
         #expect(!window.isLive)
-        window.show(.day, now: now, calendar: utc)
+        window.show(.day, in: temporary.history, now: now, calendar: utc)
         #expect(window.isLive)
     }
 

@@ -56,12 +56,12 @@ struct TimelineSection: View {
                 navigation(interval: interval)
             }
         }
-        .onAppear { window.show(savedSpan, now: .now) }
+        .onAppear { window.show(savedSpan, in: model.history, now: .now) }
     }
 
     private var span: Binding<TimelineSpan> {
         Binding { window.span } set: {
-            window.show($0, now: .now)
+            window.show($0, in: model.history, now: .now)
             savedSpan = $0
         }
     }

@@ -72,8 +72,21 @@ public struct TimelineWindow: Equatable, Sendable {
         self.span = span
     }
 
-    /// Shows more or less time around the same moment. Today's graph is always the present one.
-    public mutating func show(_ span: TimelineSpan, now: Date, calendar: Calendar = .current) {
+    /// Shows more or less time around the same readings. Today's graph is always the present one.
+    public mutating func show(
+        _ span: TimelineSpan, in history: HeartRateHistory, now: Date, calendar: Calendar = .current
+    ) {
+        if let end = anchor, span != self.span {
+            if span == .day {
+                // The day of the readings on screen, which can be the day before the one the graph ends in.
+                let shown = interval(now: now, calendar: calendar)
+                let last = history.lastSample(before: end).flatMap { $0.time >= shown.start ? $0.time : nil }
+                anchor = last ?? end.addingTimeInterval(-1)
+            } else if self.span == .day {
+                // A graph leaves out the moment it ends, and this one is to include the day's last reading.
+                anchor = end.addingTimeInterval(1)
+            }
+        }
         self.span = span
         if span == .day { anchorToNowIfToday(now: now, calendar: calendar) }
     }
@@ -105,16 +118,24 @@ public struct TimelineWindow: Equatable, Sendable {
         }
     }
 
+    /// The time he may have spent looking back, which Later makes up for by going to the present.
+    private static let timeLookingBack: TimeInterval = 180
+
     /// Goes forward one graph, or further, to the next reading, and back to the present after the last one.
     public mutating func goLater(in history: HeartRateHistory, now: Date, calendar: Calendar = .current) {
         let end = interval(now: now, calendar: calendar).end
         guard let sample = history.firstSample(atOrAfter: end) else { return goToNow() }
         let newAnchor: Date
-        // Time goes on while he looks back, so a graph that ends shortly before now counts as having caught up.
-        let caughtUp = now.addingTimeInterval(-(span.duration ?? 0) / 2)
+        var caughtUp = now
         if let duration = span.duration {
             let next = end.addingTimeInterval(duration)
-            newAnchor = sample.time < next ? next : sample.time.addingTimeInterval(duration)
+            if sample.time < next {
+                newAnchor = next
+                // Without this, a graph ending a few seconds ago would look like the present but stand still.
+                caughtUp = now.addingTimeInterval(-Self.timeLookingBack)
+            } else {
+                newAnchor = sample.time.addingTimeInterval(duration)
+            }
         } else {
             // The day's last reading, as going back does, so that a shorter graph then shows how the day ended.
             let day = calendar.dateInterval(of: .day, for: sample.time)
