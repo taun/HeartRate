@@ -34,7 +34,7 @@ struct RootView: View {
         } else {
             NavigationStack {
                 PairingView()
-                    .navigationTitle("Heart Rate")
+                    .navigationTitle("Just Heart Rate")
             }
         }
     }

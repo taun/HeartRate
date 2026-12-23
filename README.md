@@ -1,4 +1,4 @@
-# Heart Rate
+# Just Heart Rate
 
 An iPhone and iPad app that shows the heart rate from a Bluetooth chest strap: now, over time, and against a target range.
 It was made for a Polar H10 and works with any strap that has the standard Bluetooth Heart Rate Service. There is no
@@ -14,9 +14,9 @@ account and it never uses the internet.
 Once, by an Admin or the Account Holder of the developer team:
 
 1. [Register the App ID](https://developer.apple.com/account/resources/identifiers/list): **+** › App IDs › App,
-   description `Heart Rate`, explicit bundle ID `com.moedae.HeartRate`, no capabilities.
+   description `Just Heart Rate`, explicit bundle ID `com.moedae.HeartRate`, no capabilities.
 2. [Create the app](https://appstoreconnect.apple.com/apps): **+** › New App, iOS, that bundle ID, any SKU. The name has
-   to be unique in the App Store; it is what TestFlight shows, while the Home Screen says "Heart Rate".
+   to be unique in the App Store; it is what TestFlight shows, while the Home Screen says "Just Heart Rate".
 
 For each release:
 

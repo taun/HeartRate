@@ -1,7 +1,10 @@
 # CLAUDE.md
 
-Heart Rate is an iPhone and iPad app (iOS 17 and later) made for one older person. It connects to his Polar
-H10 chest strap and shows his heart rate now, his heart rate over time, and whether it is within his target.
+Just Heart Rate is an iPhone and iPad app (iOS 17 and later) made for one older person. It connects to his Polar H10
+chest strap and shows his heart rate now, his heart rate over time, and whether it is within his target.
+
+The app's name is "Just Heart Rate" in everything a person sees. The code, the target, the bundle ID and the repository
+stay `HeartRate`.
 
 ## Principles
 

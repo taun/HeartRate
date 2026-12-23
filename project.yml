@@ -28,12 +28,12 @@ targets:
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Heart Rate
+        CFBundleDisplayName: Just Heart Rate
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         LSApplicationCategoryType: public.app-category.healthcare-fitness
-        NSBluetoothAlwaysUsageDescription: Heart Rate reads your heart rate from the monitor on your chest strap.
+        NSBluetoothAlwaysUsageDescription: Just Heart Rate reads your heart rate from the monitor on your chest strap.
         # Keeps recording while the screen is locked.
         UIBackgroundModes: [bluetooth-central]
         ITSAppUsesNonExemptEncryption: false

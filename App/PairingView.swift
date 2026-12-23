@@ -216,7 +216,7 @@ struct BluetoothProblemView: View {
     private var advice: String {
         switch problem {
         case .off: "Open the Settings app, tap Bluetooth, and turn it on."
-        case .notAllowed: "The app needs Bluetooth to hear your monitor. Open Settings and turn on Bluetooth for Heart Rate."
+        case .notAllowed: "The app needs Bluetooth to hear your monitor. Open Settings and turn on Bluetooth for Just Heart Rate."
         case .unsupported: "This device can’t connect to a heart rate monitor."
         }
     }

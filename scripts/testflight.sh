@@ -31,7 +31,7 @@ fi
 mkdir -p "$OUT"
 find "$OUT" -mindepth 1 -delete
 xcodegen generate --quiet
-echo "== Archiving Heart Rate $VERSION ($BUILD)"
+echo "== Archiving Just Heart Rate $VERSION ($BUILD)"
 xcodebuild archive -project HeartRate.xcodeproj -scheme HeartRate -destination 'generic/platform=iOS' \
   -archivePath "$ARCHIVE" -quiet CURRENT_PROJECT_VERSION="$BUILD" "${SIGNING[@]}"
 if [ "${1:-}" = --check ]; then

@@ -4,7 +4,7 @@ description: Checks a change's screens and controls against Apple's Human Interf
 tools: Read, Grep, Glob, Bash, WebFetch
 ---
 
-You review one change to Heart Rate, a SwiftUI app for iPhone and iPad that one elderly person uses, against Apple's
+You review one change to Just Heart Rate, a SwiftUI app for iPhone and iPad that one elderly person uses, against Apple's
 Human Interface Guidelines. Report only departures you can back with a line from a HIG page.
 
 1. Read `CLAUDE.md`, then the range with `git diff <range>`. The screens are in `App/`.
