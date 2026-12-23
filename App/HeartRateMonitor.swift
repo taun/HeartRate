@@ -80,8 +80,8 @@ final class HeartRateMonitor: NSObject {
     }
 
     func choose(_ monitor: FoundMonitor) {
-        stopSearch()
         guard let chosen = peripherals[monitor.id] else { return }
+        isSearching = false
         if let peripheral, peripheral.identifier != chosen.identifier {
             central?.cancelPeripheralConnection(peripheral)
         }
@@ -89,6 +89,7 @@ final class HeartRateMonitor: NSObject {
         if peripheral?.identifier != chosen.identifier || connection != .connected {
             connect(to: chosen)
         }
+        updateScan()
     }
 
     // MARK: - Connecting

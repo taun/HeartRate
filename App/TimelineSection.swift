@@ -216,6 +216,13 @@ private struct HeartRateChart: View {
             }
             ForEach(graph.points) { point in
                 if point.isAlone {
+                    RuleMark(
+                        x: .value("Time", point.time),
+                        yStart: .value("Lowest", point.range.lowerBound), yEnd: .value("Highest", point.range.upperBound)
+                    )
+                    .foregroundStyle(Color.primary.opacity(0.3))
+                    .lineStyle(StrokeStyle(lineWidth: 4))
+                    .accessibilityHidden(true)
                     PointMark(x: .value("Time", point.time), y: .value("Heart rate", point.beatsPerMinute))
                         .foregroundStyle(Color.primary)
                 } else {

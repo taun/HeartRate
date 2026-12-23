@@ -183,6 +183,23 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         #expect(span.labeledTimes(in: interval, calendar: utc).map { $0.timeIntervalSince1970 - midnight } == expected)
     }
 
+    @Test("Labels stay on the clock's round times when the clocks change", arguments: [
+        (.day, "2026-03-08T12:00:00-04:00", ["0:00", "6:00", "12:00", "18:00"]),
+        (.day, "2026-11-01T12:00:00-05:00", ["0:00", "6:00", "12:00", "18:00"]),
+        (.hour, "2026-11-01T23:50:00-05:00", ["23:00", "23:15", "23:30"]),
+        (.hour, "2026-03-08T03:30:00-04:00", ["1:30", "1:45", "3:00", "3:15"]),
+    ] as [(TimelineSpan, String, [String])])
+    func labelsOnClockChange(span: TimelineSpan, now: String, expected: [String]) throws {
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let interval = TimelineWindow(span: span).interval(now: try Date(now, strategy: .iso8601), calendar: newYork)
+        let labels = span.labeledTimes(in: interval, calendar: newYork).map { time in
+            let parts = newYork.dateComponents([.hour, .minute], from: time)
+            return "\(parts.hour!):\(parts.minute! < 10 ? "0" : "")\(parts.minute!)"
+        }
+        #expect(labels == expected)
+    }
+
     @Test("Earlier stays put when there is nothing earlier")
     func nothingEarlier() {
         var window = TimelineWindow(span: .hour)

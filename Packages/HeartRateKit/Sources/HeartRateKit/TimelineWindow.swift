@@ -30,25 +30,35 @@ public enum TimelineSpan: String, CaseIterable, Sendable {
     /// The round times to label under the graph. A label sits to the right of its time, so times too near the right
     /// edge for one are left out.
     public func labeledTimes(in interval: DateInterval, calendar: Calendar = .current) -> [Date] {
+        let times: [Date] = switch self {
+        case .tenMinutes: Self.times(everyMinutes: 2, in: interval, calendar: calendar)
+        case .hour: Self.times(everyMinutes: 15, in: interval, calendar: calendar)
+        case .day: Self.times(everyHours: Self.hoursBetweenLabels(in: interval), in: interval, calendar: calendar)
+        }
         let labelWidth = interval.duration * 0.14
-        let minutes = switch self {
-        case .tenMinutes: 2
-        case .hour: 15
-        case .day:
-            switch interval.duration / 3_600 {
-            case ...4: 60
-            case ...8: 120
-            case ...14: 180
-            default: 360
-            }
+        return times.filter { $0 >= interval.start && $0 <= interval.end.addingTimeInterval(-labelWidth) }
+    }
+
+    private static func hoursBetweenLabels(in interval: DateInterval) -> Int {
+        switch interval.duration / 3_600 {
+        case ...4: 1
+        case ...8: 2
+        case ...14: 3
+        default: 6
         }
-        guard let day = calendar.dateInterval(of: .day, for: interval.start) else { return [] }
-        // Two days, because an hour can run past midnight.
-        return (0...(2 * 1_440 / minutes)).compactMap { step in
-            let (hour, minute) = (step * minutes).quotientAndRemainder(dividingBy: 60)
-            return calendar.date(byAdding: DateComponents(day: hour / 24, hour: hour % 24, minute: minute), to: day.start)
+    }
+
+    /// Times counted from a full hour, which stay right when the clocks change in between.
+    private static func times(everyMinutes minutes: Int, in interval: DateInterval, calendar: Calendar) -> [Date] {
+        guard let hour = calendar.dateInterval(of: .hour, for: interval.start) else { return [] }
+        return Array(stride(from: hour.start, through: interval.end, by: Double(minutes * 60)))
+    }
+
+    /// Times on the clock, such as 6 AM and noon, also on a day when the clocks change.
+    private static func times(everyHours hours: Int, in interval: DateInterval, calendar: Calendar) -> [Date] {
+        stride(from: 0, to: 24, by: hours).compactMap { hour in
+            calendar.date(bySettingHour: hour, minute: 0, second: 0, of: interval.start)
         }
-        .filter { $0 >= interval.start && $0 <= interval.end.addingTimeInterval(-labelWidth) }
     }
 }
 
