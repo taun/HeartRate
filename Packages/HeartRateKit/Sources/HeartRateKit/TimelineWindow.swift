@@ -77,14 +77,17 @@ public struct TimelineWindow: Equatable, Sendable {
         _ span: TimelineSpan, in history: HeartRateHistory, now: Date, calendar: Calendar = .current
     ) {
         if let end = anchor, span != self.span {
+            let shown = interval(now: now, calendar: calendar)
+            let last = history.lastSample(before: end).flatMap { $0.time >= shown.start ? $0.time : nil }
             if span == .day {
                 // The day of the readings on screen, which can be the day before the one the graph ends in.
-                let shown = interval(now: now, calendar: calendar)
-                let last = history.lastSample(before: end).flatMap { $0.time >= shown.start ? $0.time : nil }
                 anchor = last ?? end.addingTimeInterval(-1)
             } else if self.span == .day {
                 // A graph leaves out the moment it ends, and this one is to include the day's last reading.
                 anchor = end.addingTimeInterval(1)
+            } else if let duration = span.duration, let last, last < end.addingTimeInterval(-duration) {
+                // The readings on screen all come before the end of the longer graph that a shorter one would show.
+                anchor = last.addingTimeInterval(1)
             }
         }
         self.span = span
@@ -125,27 +128,35 @@ public struct TimelineWindow: Equatable, Sendable {
     public mutating func goLater(in history: HeartRateHistory, now: Date, calendar: Calendar = .current) {
         let end = interval(now: now, calendar: calendar).end
         guard let sample = history.firstSample(atOrAfter: end) else { return goToNow() }
-        let newAnchor: Date
-        var caughtUp = now
         if let duration = span.duration {
             let next = end.addingTimeInterval(duration)
-            if sample.time < next {
-                newAnchor = next
-                // Without this, a graph ending a few seconds ago would look like the present but stand still.
-                caughtUp = now.addingTimeInterval(-Self.timeLookingBack)
-            } else {
-                newAnchor = sample.time.addingTimeInterval(duration)
-            }
+            let newEnd = sample.time < next ? next : sample.time.addingTimeInterval(duration)
+            // A graph ending a few seconds ago would look like the present but stand still.
+            let hasCaughtUp = newEnd >= now || (
+                newEnd >= now.addingTimeInterval(-Self.timeLookingBack)
+                    && history.isContinuous(from: sample.time, into: now.addingTimeInterval(-duration))
+            )
+            anchor = hasCaughtUp ? nil : newEnd
         } else {
             // The day's last reading, as going back does, so that a shorter graph then shows how the day ended.
             let day = calendar.dateInterval(of: .day, for: sample.time)
-            newAnchor = day.flatMap { history.lastSample(before: $0.end) }?.time ?? sample.time
+            anchor = day.flatMap { history.lastSample(before: $0.end) }?.time ?? sample.time
+            anchorToNowIfToday(now: now, calendar: calendar)
         }
-        anchor = newAnchor < caughtUp ? newAnchor : nil
-        if span == .day { anchorToNowIfToday(now: now, calendar: calendar) }
     }
 
     public mutating func goToNow() {
         anchor = nil
+    }
+}
+
+private extension HeartRateHistory {
+    /// Whether the readings from `start` go on without a pause into a graph that starts at `graphStart`, so that the
+    /// graph leaves out only the beginning of what it shows. True too when there are none before the graph.
+    func isContinuous(from start: Date, into graphStart: Date) -> Bool {
+        guard start < graphStart else { return true }
+        guard let firstInGraph = firstSample(atOrAfter: graphStart) else { return false }
+        let times = samples(in: DateInterval(start: start, end: graphStart)).map(\.time) + [firstInGraph.time]
+        return zip(times, times.dropFirst()).allSatisfy { $1.timeIntervalSince($0) <= HeartRateGraph.longestPause }
     }
 }

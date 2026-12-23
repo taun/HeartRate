@@ -22,10 +22,6 @@ extension HeartRateSample {
     }
 }
 
-private extension DateInterval {
-    func extended(by seconds: Double) -> DateInterval { DateInterval(start: start, duration: duration + seconds) }
-}
-
 private let midnight = 1_800_057_600.0  // a UTC day's start
 
 @Suite struct HistoryTests {
@@ -144,6 +140,56 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         }
         // At most the few minutes that Later makes up for, and never a whole session.
         #expect(seen.count >= 120 - 18)
+    }
+
+    @Test("Later shows some of every session, however short and whatever the time is now", arguments: [
+        TimelineSpan.tenMinutes, .hour,
+    ])
+    func laterShowsShortSessions(span: TimelineSpan) throws {
+        let sessions = [-50_000.0, 0, 660, 3_660, 4_000].map { midnight + $0 }
+        for start in sessions { try temporary.record(at: stride(from: start, to: start + 60, by: 10)) }
+        for seconds in stride(from: 4_060.0, to: 9_000, by: 10) {
+            let now = Date(timeIntervalSince1970: midnight + seconds)
+            var window = TimelineWindow(span: span)
+            for _ in 0..<10 { window.goEarlier(in: temporary.history, now: now) }
+            var seen = Set(temporary.history.samples(in: window.interval(now: now)).map(\.time))
+            while !window.isLive {
+                window.goLater(in: temporary.history, now: now)
+                seen.formUnion(temporary.history.samples(in: window.interval(now: now)).map(\.time))
+            }
+            let missed = sessions.filter { start in
+                !seen.contains { (start..<start + 60).contains($0.timeIntervalSince1970) }
+            }
+            #expect(missed.isEmpty, "at \(seconds)")
+        }
+    }
+
+    @Test("Later goes to the present when readings began a little over one graph ago and still go on")
+    func laterIntoLongReading() throws {
+        try temporary.record(at: [midnight - 50_000])
+        try temporary.record(at: stride(from: midnight + 49_395, through: midnight + 50_000, by: 1))
+        var window = TimelineWindow(span: .tenMinutes)
+        for _ in 0..<2 { window.goEarlier(in: temporary.history, now: now) }
+        #expect(temporary.history.samples(in: window.interval(now: now)) == [.at(midnight - 50_000)])
+        window.goLater(in: temporary.history, now: now)
+        #expect(window.isLive)
+    }
+
+    @Test("Going from an hour to ten minutes keeps readings on screen", arguments: [true, false])
+    func hourToTenMinutes(goingBack: Bool) throws {
+        try temporary.record(at: [midnight - 50_000])
+        try temporary.record(at: stride(from: midnight + 40_000, to: midnight + 41_200, by: 1))
+        var window = TimelineWindow(span: .hour)
+        // Going back, the hour ends with the last reading or later; coming forward, it starts with the first one.
+        let now = Date(timeIntervalSince1970: midnight + 45_700)
+        window.goEarlier(in: temporary.history, now: now)
+        if !goingBack {
+            window.goEarlier(in: temporary.history, now: now)
+            window.goLater(in: temporary.history, now: now)
+        }
+        #expect(temporary.history.samples(in: window.interval(now: now)).count == 1_200)
+        window.show(.tenMinutes, in: temporary.history, now: now)
+        #expect(temporary.history.samples(in: window.interval(now: now)).count == 600)
     }
 
     @Test("A shorter graph shows all of a day's last session, and Later then goes on to the next")
