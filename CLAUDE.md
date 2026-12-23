@@ -25,6 +25,7 @@ H10 chest strap and shows his heart rate now, his heart rate over time, and whet
 ```
 scripts/test.sh                  # HeartRateKit's tests
 scripts/build.sh                 # generate the project and build for the Simulator
+scripts/testflight.sh            # archive and upload to TestFlight (--check: only archive; README.md › TestFlight)
 swift scripts/make-icon.swift    # draw the app icon again
 python3 -I Tools/hig-text/hig-text.py PAGE…   # HIG pages as text, e.g. charts
 xcrun simctl launch <udid> com.moedae.HeartRate -sample reading   # a debug build with sample data

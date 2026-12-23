@@ -9,6 +9,27 @@ account and it never uses the internet.
 1. Run `xcodegen generate`, then open `HeartRate.xcodeproj` in Xcode.
 2. Connect the iPhone or iPad, choose it at the top of the window, and press Run.
 
+## TestFlight
+
+Once, by an Admin or the Account Holder of the developer team:
+
+1. [Register the App ID](https://developer.apple.com/account/resources/identifiers/list): **+** › App IDs › App,
+   description `Heart Rate`, explicit bundle ID `com.moedae.HeartRate`, no capabilities.
+2. [Create the app](https://appstoreconnect.apple.com/apps): **+** › New App, iOS, that bundle ID, any SKU. The name has
+   to be unique in the App Store; it is what TestFlight shows, while the Home Screen says "Heart Rate".
+
+For each release:
+
+1. Go through the checklist below on a device.
+2. For a new version, raise `MARKETING_VERSION` in `project.yml`, and commit.
+3. Run `scripts/testflight.sh`. It uses the account signed in to Xcode (Settings › Accounts).
+
+**Inviting someone outside the team:** in the app's TestFlight tab, add an external group, add the build and their email
+address. Apple reviews the first build of a version before they can install it. In the review notes, say that the app needs
+a Bluetooth heart rate strap. They install Apple's TestFlight app and open the invitation on the device.
+
+**A TestFlight build stops opening 90 days after it was uploaded,** so upload a new one before then.
+
 ## Checking on a device
 
 The Simulator has no Bluetooth, so check these with a real strap:
