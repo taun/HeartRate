@@ -27,3 +27,28 @@ public struct TargetRange: Equatable, Sendable {
 public enum TargetStatus: CaseIterable, Sendable {
     case below, within, above
 }
+
+/// A target while the person is choosing it, one end at a time.
+///
+/// Raising the lowest can push the highest up. The highest they chose is remembered, so lowering the lowest again
+/// brings it back instead of leaving the target higher than they meant.
+public struct TargetChoice: Equatable, Sendable {
+    private var chosenHigh: Int
+    public private(set) var range: TargetRange
+
+    public init(_ range: TargetRange) {
+        self.range = range
+        chosenHigh = range.high
+    }
+
+    public mutating func setLow(_ low: Int) {
+        range = TargetRange(low: low, high: chosenHigh)
+    }
+
+    public mutating func setHigh(_ high: Int) {
+        // A wheel can report the value it was pushed to, which nobody chose.
+        guard high != range.high else { return }
+        chosenHigh = high
+        range = TargetRange(low: range.low, high: high)
+    }
+}

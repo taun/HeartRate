@@ -53,3 +53,24 @@ import Testing
         #expect(range.high == expectedHigh)
     }
 }
+
+@Suite struct TargetChoiceTests {
+    @Test("Raising the lowest and lowering it again gives back the highest that was chosen")
+    func givesBackHighest() {
+        var choice = TargetChoice(TargetRange(low: 90, high: 110))
+        choice.setLow(120)
+        #expect(choice.range == TargetRange(low: 120, high: 125))
+        choice.setHigh(125)  // the wheel reporting where it was pushed
+        choice.setLow(90)
+        #expect(choice.range == TargetRange(low: 90, high: 110))
+    }
+
+    @Test("A highest that is chosen stays")
+    func keepsChosenHighest() {
+        var choice = TargetChoice(TargetRange(low: 90, high: 110))
+        choice.setLow(120)
+        choice.setHigh(130)
+        choice.setLow(90)
+        #expect(choice.range == TargetRange(low: 90, high: 130))
+    }
+}

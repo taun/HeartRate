@@ -5,7 +5,7 @@ import HeartRateKit
 /// Sample data for checking screens in the Simulator, which has no Bluetooth. Launch a debug build with
 /// `-sample <state>`. Nothing is read from or written to the app's own history and settings.
 enum SampleLaunch: String {
-    case reading, low, high, noTarget, noReading, looking, bluetoothOff, notAllowed, pairing, searching, found
+    case reading, low, high, noTarget, noReading, looking, bluetoothOff, notAllowed, pairing, searching, found, foundTwo
 
     static func model() -> AppModel? {
         guard let name = UserDefaults.standard.string(forKey: "sample"), let sample = SampleLaunch(rawValue: name) else { return nil }
@@ -28,6 +28,7 @@ enum SampleLaunch: String {
         case .pairing: monitor.pretend(.connected)
         case .searching: monitor.pretend(.waiting)
         case .found: monitor.pretend(.waiting, found: [strap])
+        case .foundTwo: monitor.pretend(.waiting, found: [strap, "Polar H10 5E6F7A8B"])
         case .bluetoothOff: monitor.pretend(.bluetoothOff, saved: strap)
         case .notAllowed: monitor.pretend(.notAllowed, saved: strap)
         case .looking: monitor.pretend(.waiting, saved: strap)

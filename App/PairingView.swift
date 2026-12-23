@@ -24,7 +24,7 @@ struct PairingView: View {
                     start
                 } else if let problem = BluetoothProblem(monitor.connection) {
                     BluetoothProblemView(problem: problem)
-                } else if monitor.found.isEmpty {
+                } else if newMonitors.isEmpty {
                     searching
                 } else {
                     results
@@ -33,6 +33,9 @@ struct PairingView: View {
             .frame(maxWidth: 520)
             .padding(24)
             .frame(maxWidth: .infinity)
+        }
+        .onChange(of: newMonitors.count) { old, new in
+            if new > old { AccessibilityNotification.Announcement("Found a monitor").post() }
         }
         .task(id: monitor.isSearching) {
             isTakingLong = false
@@ -55,6 +58,7 @@ struct PairingView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
             .buttonStyle(.borderedProminent)
+            .tint(.buttonFill)
         }
         .multilineTextAlignment(.center)
     }
@@ -66,17 +70,15 @@ struct PairingView: View {
             Text("Looking for your monitor…")
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
-            if isTakingLong {
-                SearchAdvice()
-            }
+            if isTakingLong { advice }
         }
     }
 
     private var results: some View {
         VStack(spacing: 20) {
-            Text(monitor.found.count == 1 ? "Found your monitor" : "Choose your monitor")
+            Text(newMonitors.count == 1 ? "Found a monitor" : "Choose your monitor")
                 .font(.title.bold())
-            ForEach(monitor.found) { found in
+            ForEach(newMonitors) { found in
                 Button {
                     monitor.choose(found)
                     onChoose()
@@ -90,28 +92,42 @@ struct PairingView: View {
                     .frame(maxWidth: .infinity, minHeight: 64)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(.buttonFill)
             }
-            if monitor.found.count > 1 {
-                Text("The letters and numbers after the name are also printed on the monitor.")
+            Text("Check that the letters and numbers match the ones printed on your monitor.")
+                .font(.title3)
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Still looking for others…")
                     .font(.body)
             }
+            .accessibilityElement(children: .combine)
         }
         .multilineTextAlignment(.center)
     }
-}
 
-/// What to try when the monitor can't be found.
-struct SearchAdvice: View {
-    var body: some View {
+    private var advice: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Things to try")
                 .font(.headline)
-            Label("Wet the back of the strap. It only turns on against damp skin.", systemImage: "drop.fill")
-            Label("Press the monitor firmly onto the strap until both sides click.", systemImage: "hand.point.up.left.fill")
-            Label("Close other heart rate apps, such as Polar Beat.", systemImage: "xmark.app.fill")
+            ConnectionAdvice()
         }
         .font(.title3)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The monitors found, without the one already in use.
+    private var newMonitors: [HeartRateMonitor.FoundMonitor] {
+        monitor.found.filter { $0.id != monitor.savedMonitor?.id }
+    }
+}
+
+/// What to try when the monitor doesn't connect.
+struct ConnectionAdvice: View {
+    var body: some View {
+        Label("Wet the back of the strap. The monitor only turns on against damp skin.", systemImage: "drop.fill")
+        Label("Press the monitor firmly onto the strap until both sides click.", systemImage: "hand.point.up.left.fill")
+        Label("Close other heart rate apps, such as Polar Beat.", systemImage: "xmark.app.fill")
     }
 }
 
@@ -148,6 +164,7 @@ struct BluetoothProblemView: View {
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(.buttonFill)
             }
         }
         .multilineTextAlignment(.center)

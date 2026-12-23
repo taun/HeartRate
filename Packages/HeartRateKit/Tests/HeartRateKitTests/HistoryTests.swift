@@ -22,6 +22,10 @@ extension HeartRateSample {
     }
 }
 
+private extension DateInterval {
+    func extended(by seconds: Double) -> DateInterval { DateInterval(start: start, duration: duration + seconds) }
+}
+
 private let midnight = 1_800_057_600.0  // a UTC day's start
 
 @Suite struct HistoryTests {
@@ -92,7 +96,7 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
     @Test("Follows the present until the person goes back")
     func live() {
         let window = TimelineWindow(span: .tenMinutes)
-        #expect(window.isLive(now: now))
+        #expect(window.isLive)
         #expect(window.interval(now: now).end == now)
         #expect(window.interval(now: now).duration == 600)
     }
@@ -104,7 +108,7 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         window.goEarlier(in: temporary.history, now: now)
         #expect(window.interval(now: now).end == now.addingTimeInterval(-600))
         window.goLater(in: temporary.history, now: now)
-        #expect(window.isLive(now: now))
+        #expect(window.isLive)
     }
 
     @Test("Earlier and Later skip the time with no readings")
@@ -119,7 +123,54 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         window.goLater(in: temporary.history, now: now)
         #expect(temporary.history.samples(in: window.interval(now: now)) == [.at(midnight), .at(midnight + 1)])
         window.goLater(in: temporary.history, now: now)
-        #expect(window.isLive(now: now))
+        #expect(window.isLive)
+    }
+
+    @Test("Later comes back to the present day, and a shorter graph then shows the present")
+    func laterToToday() throws {
+        try temporary.record(at: [midnight - 40_000, midnight + 1_000, midnight + 49_990])
+        var window = TimelineWindow(span: .day)
+        window.goEarlier(in: temporary.history, now: now, calendar: utc)
+        #expect(!window.isLive)
+        window.goLater(in: temporary.history, now: now, calendar: utc)
+        #expect(window.isLive)
+        window.show(.tenMinutes, now: now, calendar: utc)
+        #expect(window.interval(now: now).end == now)
+    }
+
+    @Test("Later to an earlier day lands on its last reading")
+    func laterToEarlierDay() throws {
+        let day = 86_400.0
+        try temporary.record(at: [midnight - 3 * day, midnight - 2 * day + 100, midnight - 2 * day + 9_000])
+        var window = TimelineWindow(span: .day)
+        window.goEarlier(in: temporary.history, now: now, calendar: utc)
+        window.goEarlier(in: temporary.history, now: now, calendar: utc)
+        window.goLater(in: temporary.history, now: now, calendar: utc)
+        window.show(.hour, now: now, calendar: utc)
+        #expect(temporary.history.samples(in: window.interval(now: now).extended(by: 1)) == [.at(midnight - 2 * day + 9_000)])
+    }
+
+    @Test("Choosing Day while looking at earlier today returns to the present")
+    func dayFromEarlierToday() throws {
+        try temporary.record(at: [midnight + 100])
+        var window = TimelineWindow(span: .tenMinutes)
+        window.goEarlier(in: temporary.history, now: now, calendar: utc)
+        #expect(!window.isLive)
+        window.show(.day, now: now, calendar: utc)
+        #expect(window.isLive)
+    }
+
+    @Test("A day is cut down to the hours with readings, and at least two", arguments: [
+        ([30_000.0, 31_000], 28_800.0, 36_000.0),      // 8:20 to 8:36 shows 8 to 10
+        ([30_000, 61_000], 28_800, 61_200),            // 8:20 and 16:56 shows 8 to 17
+        ([85_000], 79_200, 86_400),                    // 23:36 shows 22 to 24
+        ([], 0, 86_400),
+    ] as [([Double], Double, Double)])
+    func visibleHours(readings: [Double], start: Double, end: Double) {
+        let day = TimelineWindow(span: .day).interval(now: now, calendar: utc)
+        let visible = TimelineSpan.day.visibleInterval(of: day, samples: readings.map { .at(midnight + $0) }, calendar: utc)
+        #expect(visible.start.timeIntervalSince1970 - midnight == start)
+        #expect(visible.end.timeIntervalSince1970 - midnight == end)
     }
 
     @Test("Labels round times that leave room for a label", arguments: [
@@ -146,7 +197,7 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         #expect(window.interval(now: now, calendar: utc).start.timeIntervalSince1970 == midnight)
         window.goEarlier(in: temporary.history, now: now, calendar: utc)
         #expect(window.interval(now: now, calendar: utc).start.timeIntervalSince1970 == midnight - 3 * 86_400)
-        #expect(!window.isLive(now: now, calendar: utc))
+        #expect(!window.isLive)
     }
 }
 
@@ -169,6 +220,14 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         #expect(points.count == 300)
         #expect(Set(points.map(\.stretch)) == [1])
         #expect(Set(points.map(\.beatsPerMinute)) == [75])
+    }
+
+    @Test("A short spike still shows on a long graph")
+    func spike() {
+        let samples = (0..<3_600).map { HeartRateSample.at(Double($0), $0 == 1_000 ? 150 : 80) }
+        let graph = graph(samples, duration: 3_600)
+        #expect(graph.points.map(\.range.upperBound).max() == 150)
+        #expect(graph.scale.upperBound >= 150)
     }
 
     @Test("A point keeps its place as time moves on")

@@ -17,5 +17,7 @@ The Simulator has no Bluetooth, so check these with a real strap:
 - [ ] Closing the app and opening it again connects without asking anything.
 - [ ] Taking the strap off removes the number within a few seconds, and putting it back on brings it back.
 - [ ] With the screen locked for ten minutes, the graph has no gap afterward.
+- [ ] With the app in the background, take the strap off, lock the phone for an hour, then exercise with it on without
+      opening the app. The graph has the exercise afterward.
 - [ ] Walking out of range and back reconnects by itself.
 - [ ] Turning Bluetooth off says so, and turning it on again reconnects.

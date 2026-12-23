@@ -5,14 +5,16 @@ import SwiftUI
 struct TargetSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    /// Starts at the current target, then holds the choice until Done.
-    @State private var draft: TargetRange
-    private let hasTarget: Bool
+    /// Starts at `initial`, then holds the choice until Done.
+    @State private var choice: TargetChoice
+    private let initial: TargetRange
 
-    init(current: TargetRange?) {
-        _draft = State(initialValue: current ?? .suggested)
-        hasTarget = current != nil
+    init(initial: TargetRange) {
+        self.initial = initial
+        _choice = State(initialValue: TargetChoice(initial))
     }
+
+    private var draft: TargetRange { choice.range }
 
     var body: some View {
         NavigationStack {
@@ -26,13 +28,16 @@ struct TargetSheet: View {
                     }
                     Text("Ask your doctor which heart rates are right for you.")
                         .font(.body)
-                    if hasTarget {
-                        Button("Turn Off Target", role: .destructive) {
-                            model.setTarget(nil)
+                    if model.target != nil {
+                        Button {
+                            model.turnOffTarget()
                             dismiss()
+                        } label: {
+                            Text("Turn Off Target")
+                                .font(.title3)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                                .contentShape(.rect)
                         }
-                        .font(.title3)
-                        .frame(minHeight: 44)
                     }
                 }
                 .multilineTextAlignment(.center)
@@ -54,6 +59,8 @@ struct TargetSheet: View {
                 }
             }
         }
+        // A swipe would lose the new numbers without a word. Cancel and Done stay in sight.
+        .interactiveDismissDisabled(draft != initial)
     }
 
     private var lowValues: ClosedRange<Int> {
@@ -66,11 +73,11 @@ struct TargetSheet: View {
     }
 
     private var low: Binding<Int> {
-        Binding { draft.low } set: { draft = TargetRange(low: $0, high: draft.high) }
+        Binding { draft.low } set: { choice.setLow($0) }
     }
 
     private var high: Binding<Int> {
-        Binding { draft.high } set: { draft = TargetRange(low: draft.low, high: $0) }
+        Binding { draft.high } set: { choice.setHigh($0) }
     }
 
     private func wheel(_ title: String, selection: Binding<Int>, values: ClosedRange<Int>) -> some View {

@@ -15,12 +15,22 @@ struct MonitorSheet: View {
                     if let percent = model.monitor.batteryPercent {
                         LabeledContent("Battery", value: "\(percent)%")
                     }
+                } footer: {
+                    if let percent = model.monitor.batteryPercent, percent <= HeartRateMonitor.lowBatteryPercent {
+                        Text("Replace the battery soon. A Polar H10 takes a CR2025 coin battery, not a CR2032.")
+                            .font(.body)
+                            .foregroundStyle(Color.primary)
+                    }
+                }
+                if model.monitor.connection == .waiting {
+                    Section("If it doesn’t connect") { ConnectionAdvice() }
                 }
                 Section {
                     Button("Use a Different Monitor") { isChanging = true }
                 } footer: {
                     Text("This app doesn’t send your heart rates to anyone.")
                         .font(.body)
+                        .foregroundStyle(Color.primary)
                 }
             }
             .font(.title3)

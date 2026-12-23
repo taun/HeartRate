@@ -7,14 +7,17 @@ struct TimelineSection: View {
     @Environment(AppModel.self) private var model
     @AppStorage("timeline.span") private var savedSpan = TimelineSpan.tenMinutes
     @State private var window = TimelineWindow(span: .tenMinutes)
-    @ScaledMetric(relativeTo: .body) private var chartHeight = 190.0
+    @ScaledMetric(relativeTo: .body) private var chartHeight = 180.0
 
     var body: some View {
-        // The graph moves on as often as it gets a new point.
+        // Often enough for the newest readings to show soon, and no more, because drawing uses the battery.
         TimelineView(.periodic(from: .now, by: window.span.updateInterval)) { context in
             let now = context.date
             let interval = window.interval(now: now)
             let samples = model.history.samples(in: interval)
+            let visible = window.span.visibleInterval(of: interval, samples: samples)
+            let title = title(interval: interval)
+            let summary = HeartRateSummary(samples)
             VStack(alignment: .leading, spacing: 10) {
                 Picker("Time shown", selection: span) {
                     ForEach(TimelineSpan.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -22,16 +25,26 @@ struct TimelineSection: View {
                 .pickerStyle(.segmented)
                 .controlSize(.large)
 
-                Text(title(interval: interval, now: now))
-                    .font(.title3.bold())
-                    .accessibilityAddTraits(.isHeader)
-                if let summary = HeartRateSummary(samples) {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        heading(title)
+                        Spacer()
+                        if model.target != nil { TargetKey() }
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        heading(title)
+                        if model.target != nil { TargetKey() }
+                    }
+                }
+                if let summary {
                     SummaryRow(summary: summary)
                 }
                 HeartRateChart(
-                    graph: HeartRateGraph(samples: samples, in: interval, target: model.target),
-                    interval: interval, span: window.span, target: model.target, isLive: window.isLive(now: now)
+                    graph: HeartRateGraph(samples: samples, in: visible, target: model.target),
+                    interval: visible, span: window.span, target: model.target, isLive: window.isLive
                 )
+                .accessibilityLabel(title)
+                .accessibilityValue(spoken(summary))
                 .frame(minHeight: chartHeight, maxHeight: .infinity)
                 // The graph's numbers stop growing where they would no longer fit beside each other.
                 .dynamicTypeSize(...DynamicTypeSize.accessibility2)
@@ -40,35 +53,44 @@ struct TimelineSection: View {
                           systemImage: "exclamationmark.triangle.fill")
                         .font(.body)
                 }
-                navigation(interval: interval, now: now)
+                navigation(interval: interval)
             }
         }
-        .onAppear { window.span = savedSpan }
+        .onAppear { window.show(savedSpan, now: .now) }
     }
 
     private var span: Binding<TimelineSpan> {
         Binding { window.span } set: {
-            window.span = $0
+            window.show($0, now: .now)
             savedSpan = $0
         }
     }
 
-    private func navigation(interval: DateInterval, now: Date) -> some View {
-        let isLive = window.isLive(now: now)
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { navigationButtons(interval: interval, isLive: isLive) }
-            VStack(spacing: 12) { navigationButtons(interval: interval, isLive: isLive) }
+    private func heading(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.bold())
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func navigation(interval: DateInterval) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { navigationButtons(interval: interval) }
+            VStack(spacing: 12) { navigationButtons(interval: interval) }
         }
         .font(.title3)
         .buttonStyle(.bordered)
     }
 
-    @ViewBuilder private func navigationButtons(interval: DateInterval, isLive: Bool) -> some View {
-        Button { window.goEarlier(in: model.history, now: .now) } label: {
-            Label("Earlier", systemImage: "chevron.left").frame(maxWidth: .infinity, minHeight: 32)
+    @ViewBuilder private func navigationButtons(interval: DateInterval) -> some View {
+        let hasEarlier = model.history.lastSample(before: interval.start) != nil
+        // On the first day there is nothing to go back to. Later, the button keeps its place so the others don't move.
+        if hasEarlier || !window.isLive {
+            Button { window.goEarlier(in: model.history, now: .now) } label: {
+                Label("Earlier", systemImage: "chevron.left").frame(maxWidth: .infinity, minHeight: 32)
+            }
+            .disabled(!hasEarlier)
         }
-        .disabled(model.history.lastSample(before: interval.start) == nil)
-        if !isLive {
+        if !window.isLive {
             Button { window.goToNow() } label: {
                 Text("Now").frame(maxWidth: .infinity, minHeight: 32)
             }
@@ -82,12 +104,12 @@ struct TimelineSection: View {
         }
     }
 
-    private func title(interval: DateInterval, now: Date) -> String {
-        if window.isLive(now: now) {
+    private func title(interval: DateInterval) -> String {
+        if window.isLive {
             return switch window.span {
-            case .tenMinutes: "Last 10 minutes"
-            case .hour: "Last hour"
-            case .day: "Today"
+            case .tenMinutes: "Heart rate, last 10 minutes"
+            case .hour: "Heart rate, last hour"
+            case .day: "Heart rate today"
             }
         }
         let day = if Calendar.current.isDateInToday(interval.start) {
@@ -97,8 +119,14 @@ struct TimelineSection: View {
         } else {
             interval.start.formatted(.dateTime.weekday(.wide).month(.wide).day())
         }
-        if window.span == .day { return day }
+        if window.span == .day { return "Heart rate, \(day)" }
         return "\(day), \((interval.start..<interval.end).formatted(date: .omitted, time: .shortened))"
+    }
+
+    private func spoken(_ summary: HeartRateSummary?) -> String {
+        guard let summary else { return "No heart rates" }
+        let rates = "Lowest \(summary.lowest), average \(summary.average), highest \(summary.highest)."
+        return model.target.map { "\(rates) Target \($0.low) to \($0.high)." } ?? rates
     }
 }
 
@@ -117,6 +145,23 @@ private extension TimelineSpan {
         case .hour: 12
         case .day: 60
         }
+    }
+}
+
+/// Says what the band across the graph is.
+private struct TargetKey: View {
+    @ScaledMetric private var size = 18.0
+
+    var body: some View {
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color.targetBand.opacity(0.2))
+                .strokeBorder(Color.targetBand, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                .frame(width: size, height: size)
+            Text("Target").font(.body)
+        }
+        // The graph's own description gives the target.
+        .accessibilityHidden(true)
     }
 }
 
@@ -172,13 +217,21 @@ private struct HeartRateChart: View {
             ForEach(graph.points) { point in
                 if point.isAlone {
                     PointMark(x: .value("Time", point.time), y: .value("Heart rate", point.beatsPerMinute))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.primary)
                 } else {
+                    // The lowest to the highest reading behind each point, which the average alone would hide.
+                    AreaMark(
+                        x: .value("Time", point.time),
+                        yStart: .value("Lowest", point.range.lowerBound), yEnd: .value("Highest", point.range.upperBound),
+                        series: .value("Stretch", point.stretch)
+                    )
+                    .foregroundStyle(Color.primary.opacity(0.3))
+                    .accessibilityHidden(true)
                     LineMark(
                         x: .value("Time", point.time), y: .value("Heart rate", point.beatsPerMinute),
                         series: .value("Stretch", point.stretch)
                     )
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.primary)
                     .lineStyle(StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
             }
@@ -208,10 +261,9 @@ private struct HeartRateChart: View {
                     .padding()
             }
         }
-        .accessibilityLabel("Heart rate graph")
     }
 
-    /// Short, so that several fit. The title above the graph says whether it is morning or afternoon.
+    /// Short, so that several fit. AM and PM are left out where the title gives them or the time is the present.
     private var timeFormat: Date.FormatStyle {
         span == .day ? .dateTime.hour() : .dateTime.hour(.defaultDigits(amPM: .omitted)).minute()
     }

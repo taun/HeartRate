@@ -24,31 +24,25 @@ struct HeartRateScreen: View {
         }
         .sheet(item: $sheet) { sheet in
             switch sheet {
-            case .target: TargetSheet(current: model.target)
+            case .target: TargetSheet(initial: model.lastTarget ?? .suggested)
             case .monitor: MonitorSheet()
             }
         }
     }
 
-    @ViewBuilder private var layout: some View {
-        if verticalSizeClass == .compact {
-            HStack(alignment: .top, spacing: 24) {
-                now.frame(maxWidth: 300)
-                TimelineSection()
+    private var layout: some View {
+        // One layout that changes, not two, so that turning the phone keeps the time being looked at.
+        let isShort = verticalSizeClass == .compact
+        let layout = isShort
+            ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(spacing: 16))
+        return layout {
+            VStack(spacing: 14) {
+                MonitorButton { sheet = .monitor }
+                CurrentHeartRate { sheet = .monitor }
+                TargetButton { sheet = .target }
             }
-        } else {
-            VStack(spacing: 16) {
-                now
-                TimelineSection()
-            }
-        }
-    }
-
-    private var now: some View {
-        VStack(spacing: 10) {
-            MonitorButton { sheet = .monitor }
-            CurrentHeartRate()
-            TargetButton { sheet = .target }
+            .frame(maxWidth: isShort ? 300 : nil)
+            TimelineSection()
         }
     }
 }
@@ -61,13 +55,14 @@ private struct MonitorButton: View {
     var body: some View {
         let monitor = model.monitor
         let isConnected = monitor.connection == .connected
-        let isBatteryLow = (monitor.batteryPercent ?? 100) <= 20
+        let isBatteryLow = (monitor.batteryPercent ?? 100) <= HeartRateMonitor.lowBatteryPercent
         Button(action: action) {
             VStack(spacing: 2) {
                 Label(isConnected ? "Monitor connected" : "Monitor not connected",
                       systemImage: isConnected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right.slash")
                 if isBatteryLow, let percent = monitor.batteryPercent {
-                    Label("Monitor battery low: \(percent)%", systemImage: "battery.25percent")
+                    Label("Monitor battery low: \(percent)%", systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.primary)
                 }
             }
             .font(.headline)
@@ -81,11 +76,13 @@ private struct MonitorButton: View {
 /// The big number, or why there isn't one.
 private struct CurrentHeartRate: View {
     @Environment(AppModel.self) private var model
+    /// Opens the monitor's sheet, which says what to try.
+    let onTrouble: () -> Void
 
     var body: some View {
         // The clock is what notices that the readings have stopped.
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            CurrentHeartRateContent(status: model.status(now: context.date), target: model.target)
+            CurrentHeartRateContent(status: model.status(now: context.date), target: model.target, onTrouble: onTrouble)
         }
     }
 }
@@ -93,18 +90,23 @@ private struct CurrentHeartRate: View {
 private struct CurrentHeartRateContent: View {
     let status: AppModel.Status
     let target: TargetRange?
-    @ScaledMetric(relativeTo: .largeTitle) private var numberSize = 104.0
-    @State private var isTakingLong = false
+    let onTrouble: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
             switch status {
-            case .reading(let beats): reading(beats)
+            case .reading(let beats):
+                Reading(beatsPerMinute: beats, targetStatus: target?.status(of: beats))
             case .noReading:
                 message("Waiting for your heartbeat…", "Check that the strap is damp and snug against your skin.")
             case .lookingForMonitor:
-                message("Looking for your monitor…", "Put on your chest strap. It connects by itself.")
-                if isTakingLong { SearchAdvice() }
+                message("Put on your chest strap", "Your heart rate appears here by itself.")
+                Button(action: onTrouble) {
+                    Text("Trouble Connecting?")
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .contentShape(.rect)
+                }
             case .bluetoothOff: BluetoothProblemView(problem: .off)
             case .notAllowed: BluetoothProblemView(problem: .notAllowed)
             case .unsupported: BluetoothProblemView(problem: .unsupported)
@@ -115,10 +117,8 @@ private struct CurrentHeartRateContent: View {
             // He watches it from a distance while exercising, so the screen stays on while there is a heart rate.
             UIApplication.shared.isIdleTimerDisabled = isReading
         }
-        .task(id: status == .lookingForMonitor) {
-            isTakingLong = false
-            guard status == .lookingForMonitor, (try? await Task.sleep(for: .seconds(20))) != nil else { return }
-            isTakingLong = true
+        .onChange(of: announcement) { _, announcement in
+            AccessibilityNotification.Announcement(announcement).post()
         }
     }
 
@@ -126,23 +126,16 @@ private struct CurrentHeartRateContent: View {
         if case .reading = status { true } else { false }
     }
 
-    private func reading(_ beats: Int) -> some View {
-        VStack(spacing: 10) {
-            VStack(spacing: 0) {
-                Text(beats, format: .number)
-                    .font(.system(size: numberSize, weight: .bold, design: .rounded))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.4)
-                Text("beats per minute")
-                    .font(.title3)
-            }
-            if let target {
-                TargetStatusLabel(status: target.status(of: beats))
-            }
+    /// What VoiceOver says when the screen changes by itself. It stays the same from one reading to the next.
+    private var announcement: String {
+        switch status {
+        case .reading: "Your heart rate is showing"
+        case .noReading: "Waiting for your heartbeat"
+        case .lookingForMonitor: "Monitor not connected"
+        case .bluetoothOff: "Bluetooth is off"
+        case .notAllowed: "Bluetooth isn’t allowed"
+        case .unsupported: "No Bluetooth here"
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.updatesFrequently)
     }
 
     private func message(_ title: String, _ advice: String) -> some View {
@@ -151,42 +144,62 @@ private struct CurrentHeartRateContent: View {
             Text(advice).font(.title3)
         }
         .multilineTextAlignment(.center)
-        .padding(.vertical, 24)
+        .padding(.top, 16)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Where the heart rate is against the target: a word, a symbol and a color, so none of them carries it alone.
-private struct TargetStatusLabel: View {
-    let status: TargetStatus
+/// The heart rate and where it is against the target, large enough to read from a distance, and larger on an iPad.
+private struct Reading: View {
+    let beatsPerMinute: Int
+    let targetStatus: TargetStatus?
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @ScaledMetric(relativeTo: .largeTitle) private var scale = 1.0
 
     var body: some View {
-        Label(text, systemImage: symbol)
-            .font(.title2.bold())
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 8)
-            .background(color, in: .capsule)
+        let isLarge = horizontalSizeClass == .regular && verticalSizeClass == .regular
+        VStack(spacing: 6) {
+            Text(beatsPerMinute, format: .number)
+                .font(.system(size: (isLarge ? 190 : 100) * scale, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.4)
+            Text("beats per minute")
+                .font(isLarge ? .title : .title3)
+            if let targetStatus {
+                Label(targetStatus.text, systemImage: targetStatus.symbol)
+                    .font(.system(size: (isLarge ? 60 : 36) * scale, weight: .bold))
+                    .foregroundStyle(targetStatus.color)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.updatesFrequently)
     }
+}
 
-    private var text: String {
-        switch status {
+/// A word, a symbol and a color, so that none of them carries the meaning alone.
+private extension TargetStatus {
+    var text: String {
+        switch self {
         case .below: "Below target"
         case .within: "On target"
         case .above: "Above target"
         }
     }
 
-    private var symbol: String {
-        switch status {
+    var symbol: String {
+        switch self {
         case .below: "arrow.down"
         case .within: "checkmark"
         case .above: "arrow.up"
         }
     }
 
-    private var color: Color {
-        switch status {
+    var color: Color {
+        switch self {
         case .below: .belowTarget
         case .within: .onTarget
         case .above: .aboveTarget

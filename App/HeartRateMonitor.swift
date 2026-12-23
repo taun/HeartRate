@@ -27,6 +27,9 @@ final class HeartRateMonitor: NSObject {
     private(set) var isSearching = false
     private(set) var found: [FoundMonitor] = []
 
+    /// The battery level at which to ask for a new battery.
+    static let lowBatteryPercent = 20
+
     var hasSavedMonitor: Bool { savedMonitor != nil }
 
     /// Called with each packet the monitor sends, about once a second.
@@ -92,9 +95,11 @@ final class HeartRateMonitor: NSObject {
 
     private func startBluetooth() {
         if central == nil {
-            central = CBCentralManager(delegate: self, queue: .main)
+            // The identifier lets iOS start the app again when the monitor comes back, if it had to close the app.
+            central = CBCentralManager(delegate: self, queue: .main,
+                                       options: [CBCentralManagerOptionRestoreIdentifierKey: "heart-rate-monitor"])
         } else {
-            resume()
+            updateSearch()
         }
     }
 
@@ -104,13 +109,32 @@ final class HeartRateMonitor: NSObject {
         defaults.set(monitor.name, forKey: Self.savedNameKey)
     }
 
-    /// Picks up whatever was asked for, once Bluetooth is on.
-    private func resume() {
-        guard let central, central.state == .poweredOn else { return }
-        if peripheral == nil, let savedMonitor,
-           let known = central.retrievePeripherals(withIdentifiers: [savedMonitor.id]).first {
+    /// Connects to the saved monitor once Bluetooth is on, or goes on with a connection iOS kept while the app was closed.
+    private func resumeConnection() {
+        guard let central, let savedMonitor,
+              let known = peripheral ?? central.retrievePeripherals(withIdentifiers: [savedMonitor.id]).first else { return }
+        if known.state == .connected {
+            peripheral = known
+            known.delegate = self
+            didConnect(known)
+        } else {
             connect(to: known)
         }
+    }
+
+    private func didConnect(_ peripheral: CBPeripheral) {
+        connection = .connected
+        peripheral.discoverServices([Self.heartRateService, Self.batteryService])
+    }
+
+    /// Drops a connection that can't deliver heart rates. Losing it is what starts a new one.
+    private func startOver(with peripheral: CBPeripheral) {
+        guard peripheral == self.peripheral else { return }
+        central?.cancelPeripheralConnection(peripheral)
+    }
+
+    private func updateSearch() {
+        guard let central, central.state == .poweredOn else { return }
         if isSearching {
             // A monitor that is already connected doesn't announce itself, so a scan alone would miss it.
             for connected in central.retrieveConnectedPeripherals(withServices: [Self.heartRateService]) {
@@ -126,21 +150,23 @@ final class HeartRateMonitor: NSObject {
 
     private func updateScan() {
         guard let central, central.state == .poweredOn else { return }
+        // Stopping first makes a new scan report the monitors that the last one already did.
+        central.stopScan()
         if isSearching || isLookingForSavedName {
             central.scanForPeripherals(withServices: [Self.heartRateService])
-        } else {
-            central.stopScan()
         }
     }
 
     private func connect(to peripheral: CBPeripheral) {
+        // Otherwise the saved monitor is connected to when Bluetooth comes on.
+        guard let central, central.state == .poweredOn else { return }
         self.peripheral = peripheral
         peripheral.delegate = self
         batteryPercent = nil
         connection = .waiting
         onDisconnect()
         // The request has no time limit: it waits until the monitor is worn and near.
-        central?.connect(peripheral)
+        central.connect(peripheral)
     }
 
     private func add(_ peripheral: CBPeripheral, name: String?) {
@@ -161,26 +187,36 @@ extension HeartRateMonitor: CBCentralManagerDelegate {
         switch central.state {
         case .poweredOn:
             connection = .waiting
-            resume()
+            resumeConnection()
+            updateSearch()
         case .poweredOff, .unauthorized, .unsupported:
-            // Turning Bluetooth off ends every connection and makes the peripherals found so far invalid.
-            peripheral = nil
-            peripherals = [:]
-            found = []
+            forgetPeripherals()
             connection = switch central.state {
             case .unauthorized: .notAllowed
             case .unsupported: .unsupported
             default: .bluetoothOff
             }
-            onDisconnect()
         case .resetting, .unknown:
             // Another update follows at once.
-            peripheral = nil
+            forgetPeripherals()
             connection = .waiting
-            onDisconnect()
         @unknown default:
             break
         }
+    }
+
+    /// Without Bluetooth every connection has ended, and the peripherals found so far are no longer valid.
+    private func forgetPeripherals() {
+        peripheral = nil
+        peripherals = [:]
+        found = []
+        onDisconnect()
+    }
+
+    func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
+        let restored = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        peripheral = restored.first { $0.identifier == savedMonitor?.id }
+        peripheral?.delegate = self
     }
 
     func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
@@ -198,8 +234,7 @@ extension HeartRateMonitor: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
         guard peripheral == self.peripheral else { return }
-        connection = .connected
-        peripheral.discoverServices([Self.heartRateService, Self.batteryService])
+        didConnect(peripheral)
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: (any Error)?) {
@@ -215,6 +250,7 @@ extension HeartRateMonitor: CBCentralManagerDelegate {
 
 extension HeartRateMonitor: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: (any Error)?) {
+        guard error == nil else { return startOver(with: peripheral) }
         for service in peripheral.services ?? [] {
             peripheral.discoverCharacteristics([Self.heartRateMeasurement, Self.batteryLevel], for: service)
         }
@@ -225,12 +261,18 @@ extension HeartRateMonitor: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: (any Error)?) {
+        if error != nil, service.uuid == Self.heartRateService { return startOver(with: peripheral) }
         for characteristic in service.characteristics ?? [] {
             peripheral.setNotifyValue(true, for: characteristic)
             if characteristic.uuid == Self.batteryLevel {
                 peripheral.readValue(for: characteristic)
             }
         }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic,
+                    error: (any Error)?) {
+        if error != nil, characteristic.uuid == Self.heartRateMeasurement { startOver(with: peripheral) }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: (any Error)?) {

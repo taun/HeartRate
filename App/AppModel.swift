@@ -19,13 +19,18 @@ final class AppModel {
     @ObservationIgnored let history: HeartRateHistory
     /// Whether the last reading couldn't be written to the history.
     private(set) var isHistoryFailing = false
-    private(set) var target: TargetRange?
+    /// The target the heart rate is compared with, or `nil` while it is turned off.
+    var target: TargetRange? { isTargetOn ? lastTarget : nil }
+    /// The target chosen last, kept while it is turned off.
+    private(set) var lastTarget: TargetRange?
+    private var isTargetOn: Bool
 
     private var latest: HeartRateSample?
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
 
     /// How long a heart rate stays on screen without a new one. The monitor sends one about every second.
     private static let readingLifetime: TimeInterval = 5
+    private static let targetOnKey = "target.on"
     private static let targetLowKey = "target.low"
     private static let targetHighKey = "target.high"
 
@@ -33,9 +38,10 @@ final class AppModel {
         self.monitor = monitor
         self.history = history
         self.defaults = defaults
+        isTargetOn = defaults.bool(forKey: Self.targetOnKey)
         if let low = defaults.object(forKey: Self.targetLowKey) as? Int,
            let high = defaults.object(forKey: Self.targetHighKey) as? Int {
-            target = TargetRange(low: low, high: high)
+            lastTarget = TargetRange(low: low, high: high)
         }
         monitor.onMeasurement = { [weak self] in self?.record($0, at: .now) }
         monitor.onDisconnect = { [weak self] in self?.latest = nil }
@@ -53,10 +59,17 @@ final class AppModel {
         }
     }
 
-    func setTarget(_ target: TargetRange?) {
-        self.target = target
-        defaults.set(target?.low, forKey: Self.targetLowKey)
-        defaults.set(target?.high, forKey: Self.targetHighKey)
+    func setTarget(_ target: TargetRange) {
+        lastTarget = target
+        isTargetOn = true
+        defaults.set(target.low, forKey: Self.targetLowKey)
+        defaults.set(target.high, forKey: Self.targetHighKey)
+        defaults.set(true, forKey: Self.targetOnKey)
+    }
+
+    func turnOffTarget() {
+        isTargetOn = false
+        defaults.set(false, forKey: Self.targetOnKey)
     }
 
     func record(_ measurement: HeartRateMeasurement, at time: Date) {

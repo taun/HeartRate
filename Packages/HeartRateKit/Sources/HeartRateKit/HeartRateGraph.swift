@@ -4,7 +4,10 @@ import Foundation
 public struct HeartRateGraph: Equatable, Sendable {
     public struct Point: Identifiable, Equatable, Sendable {
         public let time: Date
+        /// The average of the readings the point stands for.
         public let beatsPerMinute: Int
+        /// The lowest and highest of them, so that a long graph doesn't hide a short time off target.
+        public let range: ClosedRange<Int>
         /// Points in the same stretch are joined by a line; a gap in the readings starts a new one.
         public let stretch: Int
         /// Whether the point is alone in its stretch, so that no line would show it.
@@ -36,10 +39,13 @@ public struct HeartRateGraph: Equatable, Sendable {
             let number = (samples[index].time.timeIntervalSince1970 / bucket).rounded(.down)
             let firstTime = samples[index].time
             var total = 0, count = 0
+            var lowest = Int.max, highest = Int.min
             var bucketEnd = firstTime
             while index < samples.endIndex,
                   (samples[index].time.timeIntervalSince1970 / bucket).rounded(.down) == number {
                 total += samples[index].beatsPerMinute
+                lowest = min(lowest, samples[index].beatsPerMinute)
+                highest = max(highest, samples[index].beatsPerMinute)
                 count += 1
                 bucketEnd = samples[index].time
                 index += 1
@@ -54,6 +60,7 @@ public struct HeartRateGraph: Equatable, Sendable {
             points.append(Point(
                 time: Date(timeIntervalSince1970: (number + 0.5) * bucket),
                 beatsPerMinute: Int((Double(total) / Double(count)).rounded()),
+                range: lowest...highest,
                 stretch: stretch,
                 isAlone: isNewStretch
             ))
@@ -63,7 +70,7 @@ public struct HeartRateGraph: Equatable, Sendable {
     }
 
     private static func scale(points: [Point], target: TargetRange?) -> ClosedRange<Int> {
-        var values = points.map(\.beatsPerMinute)
+        var values = points.flatMap { [$0.range.lowerBound, $0.range.upperBound] }
         if let target { values += [target.low, target.high] }
         guard let lowest = values.min(), let highest = values.max() else { return 40...120 }
         let bottom = max(0, (lowest - 5) / 10 * 10)

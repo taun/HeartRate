@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct HeartRateApp: App {
-    @State private var model = AppModel.forLaunch()
+    /// Made as soon as the app starts, even when iOS starts it in the background because the monitor came back.
+    private let model = AppModel.forLaunch()
 
     init() {
         // A segmented control's own text is small and ignores the person's text size.
@@ -16,6 +17,9 @@ struct HeartRateApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                // Darker than the system's blue, which is hard to read on a button's grey.
+                .tint(.buttonText)
+                .defaultAppStorage(model.defaults)
         }
     }
 }
