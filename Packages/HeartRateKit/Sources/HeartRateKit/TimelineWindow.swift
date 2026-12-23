@@ -110,6 +110,8 @@ public struct TimelineWindow: Equatable, Sendable {
         let end = interval(now: now, calendar: calendar).end
         guard let sample = history.firstSample(atOrAfter: end) else { return goToNow() }
         let newAnchor: Date
+        // Time goes on while he looks back, so a graph that ends shortly before now counts as having caught up.
+        let caughtUp = now.addingTimeInterval(-(span.duration ?? 0) / 2)
         if let duration = span.duration {
             let next = end.addingTimeInterval(duration)
             newAnchor = sample.time < next ? next : sample.time.addingTimeInterval(duration)
@@ -118,7 +120,7 @@ public struct TimelineWindow: Equatable, Sendable {
             let day = calendar.dateInterval(of: .day, for: sample.time)
             newAnchor = day.flatMap { history.lastSample(before: $0.end) }?.time ?? sample.time
         }
-        anchor = newAnchor < now ? newAnchor : nil
+        anchor = newAnchor < caughtUp ? newAnchor : nil
         if span == .day { anchorToNowIfToday(now: now, calendar: calendar) }
     }
 

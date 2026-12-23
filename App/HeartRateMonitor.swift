@@ -43,6 +43,9 @@ final class HeartRateMonitor: NSObject {
     @ObservationIgnored private var peripherals: [UUID: CBPeripheral] = [:]
     @ObservationIgnored private var peripheral: CBPeripheral?
     @ObservationIgnored private let defaults: UserDefaults
+    #if DEBUG
+    @ObservationIgnored private var isPretending = false
+    #endif
 
     private static let savedIDKey = "monitor.id"
     private static let savedNameKey = "monitor.name"
@@ -95,6 +98,9 @@ final class HeartRateMonitor: NSObject {
     // MARK: - Connecting
 
     private func startBluetooth() {
+        #if DEBUG
+        if isPretending { return }
+        #endif
         if central == nil {
             // The identifier lets iOS start the app again when the monitor comes back, if it had to close the app.
             central = CBCentralManager(delegate: self, queue: .main,
@@ -293,6 +299,7 @@ extension HeartRateMonitor: CBPeripheralDelegate {
 extension HeartRateMonitor {
     /// Puts the monitor in a state for the sample launches (`SampleLaunch`): the Simulator has no Bluetooth.
     func pretend(_ connection: Connection, saved: String? = nil, battery: Int? = nil, found names: [String] = []) {
+        isPretending = true
         self.connection = connection
         savedMonitor = saved.map { FoundMonitor(id: UUID(), name: $0) }
         batteryPercent = battery

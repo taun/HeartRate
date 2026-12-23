@@ -107,8 +107,21 @@ private let midnight = 1_800_057_600.0  // a UTC day's start
         var window = TimelineWindow(span: .tenMinutes)
         window.goEarlier(in: temporary.history, now: now)
         #expect(window.interval(now: now).end == now.addingTimeInterval(-600))
-        window.goLater(in: temporary.history, now: now)
+        // He looked at it for two minutes, while the readings went on.
+        let later = now.addingTimeInterval(120)
+        try temporary.record(at: stride(from: midnight + 50_000, to: midnight + 50_120, by: 10))
+        window.goLater(in: temporary.history, now: later)
         #expect(window.isLive)
+    }
+
+    @Test("Later goes one graph at a time from further back")
+    func laterOneAtATime() throws {
+        try temporary.record(at: stride(from: midnight + 46_000, to: midnight + 50_000, by: 10))
+        var window = TimelineWindow(span: .tenMinutes)
+        for _ in 0..<3 { window.goEarlier(in: temporary.history, now: now) }
+        window.goLater(in: temporary.history, now: now)
+        #expect(window.interval(now: now).end == now.addingTimeInterval(-1_200))
+        #expect(!window.isLive)
     }
 
     @Test("Earlier and Later skip the time with no readings")

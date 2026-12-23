@@ -24,10 +24,15 @@ struct PairingView: View {
                     start
                 } else if let problem = BluetoothProblem(monitor.connection) {
                     BluetoothProblemView(problem: problem)
+                } else if isSavedMonitorConnected {
+                    alreadyConnected
+                    if !newMonitors.isEmpty { results }
+                    stillLooking
                 } else if newMonitors.isEmpty {
                     searching
                 } else {
                     results
+                    stillLooking
                 }
             }
             .frame(maxWidth: 520)
@@ -36,6 +41,9 @@ struct PairingView: View {
         }
         .onChange(of: newMonitors.count) { old, new in
             if new > old { AccessibilityNotification.Announcement("Found a monitor").post() }
+        }
+        .onChange(of: isSavedMonitorConnected) { _, isConnected in
+            if isConnected { AccessibilityNotification.Announcement("Your monitor is connected").post() }
         }
         .task(id: monitor.isSearching) {
             isTakingLong = false
@@ -96,14 +104,41 @@ struct PairingView: View {
             }
             Text("Check that the letters and numbers match the ones printed on your monitor.")
                 .font(.title3)
-            HStack(spacing: 10) {
-                ProgressView()
-                Text("Still looking for others…")
-                    .font(.body)
-            }
-            .accessibilityElement(children: .combine)
         }
         .multilineTextAlignment(.center)
+    }
+
+    private var stillLooking: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+            Text("Still looking for others…")
+                .font(.body)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// The monitor in use, which can connect while he is looking for another.
+    private var alreadyConnected: some View {
+        VStack(spacing: 12) {
+            Label("Your monitor is connected", systemImage: "checkmark.circle.fill")
+                .font(.title2.bold())
+            Text(monitor.savedMonitor?.name ?? "")
+                .font(.title3)
+            Button {
+                monitor.stopSearch()
+                onChoose()
+            } label: {
+                Text("Keep Using It")
+                    .font(.title3.bold())
+                    .frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+        }
+        .multilineTextAlignment(.center)
+    }
+
+    private var isSavedMonitorConnected: Bool {
+        monitor.hasSavedMonitor && monitor.connection == .connected
     }
 
     private var advice: some View {
