@@ -43,8 +43,10 @@ struct HeartRateScreen: View {
     private func layout(isWide: Bool) -> some View {
         // One layout that changes, not two, so that turning the device keeps the time being looked at.
         let isShort = verticalSizeClass == .compact
+        // With the largest text the graph's side can be taller than the screen, and centering would push the heart rate down.
+        let isCentered = isWide && !dynamicTypeSize.isAccessibilitySize
         let layout = isShort || isWide
-            ? AnyLayout(HStackLayout(alignment: isWide ? .center : .top, spacing: isWide ? 32 : 24))
+            ? AnyLayout(HStackLayout(alignment: isCentered ? .center : .top, spacing: isWide ? 32 : 24))
             : AnyLayout(VStackLayout(spacing: 16))
         return layout {
             VStack(spacing: 14) {
