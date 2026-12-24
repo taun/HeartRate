@@ -15,9 +15,9 @@ struct HeartRateScreen: View {
     var body: some View {
         GeometryReader { screen in
             ScrollView {
-                layout
+                layout(isWide: isWide(screen.size))
                     .padding()
-                    .frame(maxWidth: 1_000, minHeight: screen.size.height)
+                    .frame(maxWidth: isWide(screen.size) ? 1_400 : 1_000, minHeight: screen.size.height)
                     .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -30,18 +30,25 @@ struct HeartRateScreen: View {
         }
     }
 
-    private var layout: some View {
-        // One layout that changes, not two, so that turning the phone keeps the time being looked at.
+    /// Whether the window is an iPad's on its side: too short for the large number above the graph, but with room for
+    /// it beside the graph.
+    private func isWide(_ size: CGSize) -> Bool {
+        verticalSizeClass == .regular && size.width >= 900 && size.width > size.height
+    }
+
+    private func layout(isWide: Bool) -> some View {
+        // One layout that changes, not two, so that turning the device keeps the time being looked at.
         let isShort = verticalSizeClass == .compact
-        let layout = isShort
-            ? AnyLayout(HStackLayout(alignment: .top, spacing: 24)) : AnyLayout(VStackLayout(spacing: 16))
+        let layout = isShort || isWide
+            ? AnyLayout(HStackLayout(alignment: isWide ? .center : .top, spacing: isWide ? 32 : 24))
+            : AnyLayout(VStackLayout(spacing: 16))
         return layout {
             VStack(spacing: 14) {
                 MonitorButton { sheet = .monitor }
                 CurrentHeartRate { sheet = .monitor }
                 TargetButton { sheet = .target }
             }
-            .frame(maxWidth: isShort ? 300 : nil)
+            .frame(maxWidth: isWide ? 400 : isShort ? 300 : nil)
             TimelineSection()
         }
     }
