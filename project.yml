@@ -29,6 +29,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Just Heart Rate
+        # Both names must be free in the App Store; "HeartRate", the default, may be taken (ITMS-90129).
+        CFBundleName: Just Heart Rate
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
