@@ -10,6 +10,7 @@ struct HeartRateScreen: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var sheet: Sheet?
 
     var body: some View {
@@ -36,6 +37,9 @@ struct HeartRateScreen: View {
         verticalSizeClass == .regular && size.width >= 900 && size.width > size.height
     }
 
+    /// Wider for the largest text, which would otherwise shrink to fit.
+    private var wideColumn: CGFloat { dynamicTypeSize.isAccessibilitySize ? 520 : 400 }
+
     private func layout(isWide: Bool) -> some View {
         // One layout that changes, not two, so that turning the device keeps the time being looked at.
         let isShort = verticalSizeClass == .compact
@@ -48,7 +52,7 @@ struct HeartRateScreen: View {
                 CurrentHeartRate { sheet = .monitor }
                 TargetButton { sheet = .target }
             }
-            .frame(maxWidth: isWide ? 400 : isShort ? 300 : nil)
+            .frame(maxWidth: isWide ? wideColumn : isShort ? 300 : nil)
             TimelineSection()
         }
     }
