@@ -21,8 +21,9 @@ stay `HeartRate`.
   the target, the history files, the graph's points and scale, moving through time.
 - `App/`: the SwiftUI app. `HeartRateMonitor` is the Bluetooth connection, `AppModel` what the app knows, and
   `SampleLaunch` the sample data for the Simulator, which has no Bluetooth.
-- `docs/`: the public support page and privacy policy, which GitHub Pages serves at https://www.taun.org/HeartRate/. Keep
-  the policy true when the app changes what it stores or does.
+- `docs/`: the public support page, privacy policy and accessibility page (`accessibility.html`), which GitHub Pages serves
+  at https://www.taun.org/HeartRate/. Keep the policy true when the app changes what it stores or does, and the
+  accessibility page true when a change affects what it says.
 - `AppStore/listing.md`: what goes in each field of the App Store listing.
 - `project.yml` is the XcodeGen spec. `HeartRate.xcodeproj` and `App/Info.plist` are generated and not committed.
 

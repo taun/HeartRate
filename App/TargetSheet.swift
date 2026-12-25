@@ -5,6 +5,7 @@ import SwiftUI
 struct TargetSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Starts at `initial`, then holds the choice until Done.
     @State private var choice: TargetChoice
     private let initial: TargetRange
@@ -22,7 +23,7 @@ struct TargetSheet: View {
                 VStack(spacing: 20) {
                     Text("Stay between \(draft.low) and \(draft.high)")
                         .font(.title2.bold())
-                    HStack(spacing: 12) {
+                    HStack(spacing: dynamicTypeSize.isAccessibilitySize ? 32 : 12) {
                         wheel("Lowest", selection: low, values: lowValues)
                         wheel("Highest", selection: high, values: highValues)
                     }

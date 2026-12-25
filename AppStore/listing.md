@@ -9,6 +9,7 @@ What goes in each field of App Store Connect for Just Heart Rate. Limits are in 
 - **Category:** Health & Fitness, no second one
 - **Content rights:** no third-party content
 - **Privacy policy URL:** https://www.taun.org/HeartRate/privacy.html
+- **Accessibility URL:** https://www.taun.org/HeartRate/accessibility.html
 
 ## Version
 
@@ -27,7 +28,7 @@ Put on your strap and open the app. It connects by itself and shows your heart r
 • Look at the last 10 minutes, the hour or the whole day on one simple graph, and go back to earlier days.
 • Pair once, with one button. After that it connects whenever you wear the strap.
 • Keep recording while the screen is locked.
-• Made for iPhone and iPad, with support for larger text and VoiceOver.
+• Made for iPhone and iPad, with support for larger text and Dark Mode.
 
 No account. No ads. No internet needed. Your heart rates stay on your device.
 

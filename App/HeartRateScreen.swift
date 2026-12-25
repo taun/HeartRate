@@ -61,7 +61,7 @@ struct HeartRateScreen: View {
 }
 
 /// The monitor's name and whether it is connected; opens the monitor's sheet.
-private struct MonitorButton: View {
+struct MonitorButton: View {
     @Environment(AppModel.self) private var model
     let action: () -> Void
 
@@ -72,7 +72,7 @@ private struct MonitorButton: View {
         Button(action: action) {
             VStack(spacing: 2) {
                 Label(isConnected ? "Monitor connected" : "Monitor not connected",
-                      systemImage: isConnected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right.slash")
+                      systemImage: Self.symbol(isConnected: isConnected))
                 if isBatteryLow, let percent = monitor.batteryPercent {
                     Label("Monitor battery low: \(percent)%", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color.primary)
@@ -83,6 +83,10 @@ private struct MonitorButton: View {
             .contentShape(.rect)
         }
         .accessibilityHint("Shows your monitor")
+    }
+
+    static func symbol(isConnected: Bool) -> String {
+        isConnected ? "checkmark.circle.fill" : "antenna.radiowaves.left.and.right.slash"
     }
 }
 
