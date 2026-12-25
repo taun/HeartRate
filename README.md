@@ -32,10 +32,11 @@ a Bluetooth heart rate strap. They install Apple's TestFlight app and open the i
 
 ## App Store
 
-The texts are in [AppStore/listing.md](AppStore/listing.md). The support page and privacy policy are in `docs/`, which GitHub
-Pages serves at https://www.taun.org/HeartRate/ once it is turned on for the `docs` folder of `main` (the repository's
-Settings › Pages). Check that both pages open before submitting: the app and the listing link to them. Upload the build as for TestFlight, choose it for the version in App Store
-Connect, and submit it.
+The texts are in [AppStore/listing.md](AppStore/listing.md). The support page, privacy policy and accessibility page are
+in `docs/`, which GitHub Pages serves at https://www.taun.org/HeartRate/ once it is turned on for the `docs` folder of
+`main` (the repository's Settings › Pages). Check that all three pages open before submitting: the listing links to
+them, and the app to the first two. Upload the build as for TestFlight, choose it for the version in App Store Connect,
+and submit it.
 
 ## Checking on a device
 

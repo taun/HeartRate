@@ -9,6 +9,9 @@ What goes in each field of App Store Connect for Just Heart Rate. Limits are in 
 - **Category:** Health & Fitness, no second one
 - **Content rights:** no third-party content
 - **Privacy policy URL:** https://www.taun.org/HeartRate/privacy.html
+
+## App Accessibility
+
 - **Accessibility URL:** https://www.taun.org/HeartRate/accessibility.html
 
 ## Version
