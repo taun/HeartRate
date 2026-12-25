@@ -1,0 +1,7 @@
+:root { color-scheme: light dark; }
+body { font: 1.2rem/1.6 -apple-system, system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1 { font-size: 2.1rem; line-height: 1.2; }
+h2 { font-size: 1.45rem; margin-top: 2.2rem; }
+li { margin: .5rem 0; }
+a { color: LinkText; }
+nav { margin-bottom: 2rem; }

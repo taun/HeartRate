@@ -30,6 +30,12 @@ a Bluetooth heart rate strap. They install Apple's TestFlight app and open the i
 
 **A TestFlight build stops opening 90 days after it was uploaded,** so upload a new one before then.
 
+## App Store
+
+The texts are in [AppStore/listing.md](AppStore/listing.md). The support page and privacy policy are in `docs/`, which GitHub
+Pages serves at https://www.taun.org/HeartRate/. Upload the build as for TestFlight, choose it for the version in App Store
+Connect, and submit it.
+
 ## Checking on a device
 
 The Simulator has no Bluetooth, so check these with a real strap:

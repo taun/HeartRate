@@ -27,6 +27,9 @@ struct MonitorSheet: View {
                 }
                 Section {
                     Button("Use a Different Monitor") { isChanging = true }
+                }
+                Section {
+                    PrivacyPolicyLink()
                 } footer: {
                     Text("This app doesn’t send your heart rates to anyone.")
                         .font(.body)

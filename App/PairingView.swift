@@ -67,6 +67,9 @@ struct PairingView: View {
             }
             .buttonStyle(.borderedProminent)
             .tint(.buttonFill)
+            if !monitor.hasSavedMonitor {
+                PrivacyPolicyLink().font(.body)
+            }
         }
         .multilineTextAlignment(.center)
     }
@@ -154,6 +157,19 @@ struct PairingView: View {
     /// The monitors found, without the one already in use.
     private var newMonitors: [HeartRateMonitor.FoundMonitor] {
         monitor.found.filter { $0.id != monitor.savedMonitor?.id }
+    }
+}
+
+/// Opens the privacy policy in the browser. The App Store requires a link to it in the app.
+struct PrivacyPolicyLink: View {
+    private static let address = URL(string: "https://www.taun.org/HeartRate/privacy.html")!
+
+    var body: some View {
+        Link(destination: Self.address) {
+            Text("Privacy Policy")
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
     }
 }
 
