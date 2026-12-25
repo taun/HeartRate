@@ -154,6 +154,7 @@ struct PairingView: View {
             Text("Things to try")
                 .font(.headline)
             ConnectionAdvice()
+            WebLink.help
                 .buttonStyle(TallLinkStyle())
         }
         .font(.title3)
@@ -196,7 +197,6 @@ struct ConnectionAdvice: View {
         Label("Press the monitor firmly onto the strap until both sides click.", systemImage: "hand.point.up.left.fill")
         Label("Close other heart rate apps, such as Polar Beat.", systemImage: "xmark.app.fill")
         Label("Try a new battery in the monitor.", systemImage: "battery.25percent")
-        WebLink.help
     }
 }
 
