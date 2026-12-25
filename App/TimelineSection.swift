@@ -117,7 +117,7 @@ struct TimelineSection: View {
         } else if Calendar.current.isDateInYesterday(interval.start) {
             "Yesterday"
         } else {
-            interval.start.formatted(.dateTime.weekday(.wide).month(.wide).day())
+            interval.start.formatted(.dateTime.weekday(.wide).month(.wide).day().locale(.forDates))
         }
         if window.span == .day { return "Heart rate, \(day)" }
         return "\(day), \((interval.start..<interval.end).formatted(date: .omitted, time: .shortened))"
@@ -246,11 +246,15 @@ private struct HeartRateChart: View {
         .chartXScale(domain: interval.start...interval.end)
         .chartYScale(domain: graph.scale)
         .chartXAxis {
-            AxisMarks(values: span.labeledTimes(in: interval)) { _ in
+            AxisMarks(values: span.labeledTimes(in: interval)) { value in
                 AxisGridLine()
-                AxisValueLabel(format: timeFormat)
-                    .font(.body)
-                    .foregroundStyle(Color.primary)
+                AxisValueLabel {
+                    if let time = value.as(Date.self) {
+                        Text(verbatim: time.formatted(timeFormat.locale(.forDates)))
+                            .font(.body)
+                            .foregroundStyle(Color.primary)
+                    }
+                }
             }
         }
         .chartYAxis {
@@ -273,5 +277,15 @@ private struct HeartRateChart: View {
     /// Short, so that several fit. AM and PM are left out where the title gives them or the time is the present.
     private var timeFormat: Date.FormatStyle {
         span == .day ? .dateTime.hour() : .dateTime.hour(.defaultDigits(amPM: .omitted)).minute()
+    }
+}
+
+private extension Locale {
+    /// The person's locale, for writing dates and times. Where the language and the region differ, such as Canadian English
+    /// in the United States, iOS 27.2 writes times with `Locale.current` as nothing at all; the same locale made anew works.
+    static var forDates: Locale {
+        var components = Locale.Components(locale: .current)
+        components.hourCycle = Locale.current.hourCycle
+        return Locale(components: components)
     }
 }
