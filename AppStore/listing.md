@@ -42,6 +42,7 @@ Polar and H10 are trademarks of Polar Electro. This app is not made or endorsed 
 
 monitor,bluetooth,pulse,bpm,exercise,target,zone,cardio,fitness,workout,training,graph,senior
 
+- **Screenshots:** `screenshots/`, taken with `-sample` in the Simulator: iPhone (6.3-inch) and iPad (13-inch), both required
 - **Support URL:** https://www.taun.org/HeartRate/
 - **Copyright:** 2026 MOEDAE LLC
 

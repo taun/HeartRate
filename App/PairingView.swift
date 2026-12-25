@@ -68,7 +68,12 @@ struct PairingView: View {
             .buttonStyle(.borderedProminent)
             .tint(.buttonFill)
             if !monitor.hasSavedMonitor {
-                PrivacyPolicyLink().font(.body)
+                VStack(spacing: 4) {
+                    Text("This app doesn’t send your heart rates to anyone.")
+                    WebLink.privacyPolicy
+                        .buttonStyle(TallLinkStyle())
+                }
+                .font(.body)
             }
         }
         .multilineTextAlignment(.center)
@@ -149,6 +154,7 @@ struct PairingView: View {
             Text("Things to try")
                 .font(.headline)
             ConnectionAdvice()
+                .buttonStyle(TallLinkStyle())
         }
         .font(.title3)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -160,16 +166,26 @@ struct PairingView: View {
     }
 }
 
-/// Opens the privacy policy in the browser. The App Store requires a link to it in the app.
-struct PrivacyPolicyLink: View {
-    private static let address = URL(string: "https://www.taun.org/HeartRate/privacy.html")!
+/// A link standing alone, with enough height to tap. In a list, the row gives it that.
+struct TallLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.tint)
+            .opacity(configuration.isPressed ? 0.4 : 1)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+    }
+}
 
-    var body: some View {
-        Link(destination: Self.address) {
-            Text("Privacy Policy")
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-        }
+/// The app's pages on the web (`docs/`), which open in the browser.
+enum WebLink {
+    /// The App Store requires a link to this in the app.
+    static var privacyPolicy: some View {
+        Link("Privacy Policy", destination: URL(string: "https://www.taun.org/HeartRate/privacy.html")!)
+    }
+
+    static var help: some View {
+        Link("More Help", destination: URL(string: "https://www.taun.org/HeartRate/")!)
     }
 }
 
@@ -179,6 +195,8 @@ struct ConnectionAdvice: View {
         Label("Wet the back of the strap. The monitor only turns on against damp skin.", systemImage: "drop.fill")
         Label("Press the monitor firmly onto the strap until both sides click.", systemImage: "hand.point.up.left.fill")
         Label("Close other heart rate apps, such as Polar Beat.", systemImage: "xmark.app.fill")
+        Label("Try a new battery in the monitor.", systemImage: "battery.25percent")
+        WebLink.help
     }
 }
 
