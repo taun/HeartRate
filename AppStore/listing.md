@@ -5,7 +5,7 @@ What goes in each field of App Store Connect for Just Heart Rate. Limits are in 
 ## App Information
 
 - **Name** [30]: Just Heart Rate
-- **Subtitle** [30]: Live from your chest strap
+- **Subtitle** [30]: Simple chest strap monitor
 - **Category:** Health & Fitness, no second one
 - **Content rights:** no third-party content
 - **Privacy policy URL:** https://www.taun.org/HeartRate/privacy.html
@@ -18,7 +18,7 @@ What goes in each field of App Store Connect for Just Heart Rate. Limits are in 
 
 **Promotional text** [170]:
 
-Put on your strap, open the app, and see your heart rate in big, clear numbers.
+Put on your chest strap, open the app, and see your heart rate in big, clear numbers. No account, no ads, no internet needed.
 
 **Description** [4,000]:
 
@@ -44,7 +44,7 @@ Polar and H10 are trademarks of Polar Electro. This app is not made or endorsed 
 
 **Keywords** [100 bytes; no brand names, guideline 2.3.7]:
 
-monitor,bluetooth,pulse,bpm,exercise,target,zone,cardio,fitness,workout,training,graph,senior
+bluetooth,pulse,bpm,exercise,target,zone,cardio,workout,training,graph,senior,walking,running
 
 - **Screenshots:** `screenshots/`, taken with `-sample` in the Simulator: iPhone (6.3-inch) and iPad (13-inch), both required
 - **Support URL:** https://www.taun.org/HeartRate/
