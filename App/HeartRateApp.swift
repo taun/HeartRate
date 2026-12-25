@@ -27,6 +27,7 @@ struct HeartRateApp: App {
 /// The search for a monitor until there is one, then the heart rate.
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if model.monitor.hasSavedMonitor {
@@ -35,6 +36,8 @@ struct RootView: View {
             NavigationStack {
                 PairingView()
                     .navigationTitle("Just Heart Rate")
+                    // A large title is one line, which the largest text would cut off.
+                    .navigationBarTitleDisplayMode(dynamicTypeSize.isAccessibilitySize ? .inline : .large)
             }
         }
     }

@@ -84,6 +84,8 @@ struct TargetSheet: View {
         VStack(spacing: 0) {
             Text(title)
                 .font(.title3.bold())
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
                 .accessibilityHidden(true)
             Picker(title, selection: selection) {
                 ForEach(values, id: \.self) { value in
@@ -91,6 +93,8 @@ struct TargetSheet: View {
                 }
             }
             .pickerStyle(.wheel)
+            // A wheel's rows don't grow, so larger numbers would overlap. The choice is also written above, at any size.
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             // A wheel's own accessibility element has no name and gives the row's number, not the heart rate.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(title)

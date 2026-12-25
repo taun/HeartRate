@@ -10,10 +10,10 @@ struct MonitorSheet: View {
         NavigationStack {
             List {
                 Section {
-                    LabeledContent("Monitor", value: model.monitor.savedMonitor?.name ?? "None")
-                    LabeledContent("Status", value: model.monitor.connection == .connected ? "Connected" : "Not connected")
+                    row("Monitor", model.monitor.savedMonitor?.name ?? "None")
+                    row("Status", model.monitor.connection == .connected ? "Connected" : "Not connected")
                     if let percent = model.monitor.batteryPercent {
-                        LabeledContent("Battery", value: "\(percent)%")
+                        row("Battery", "\(percent)%")
                     }
                 } footer: {
                     if let percent = model.monitor.batteryPercent, percent <= HeartRateMonitor.lowBatteryPercent {
@@ -23,7 +23,11 @@ struct MonitorSheet: View {
                     }
                 }
                 if model.monitor.connection == .waiting {
-                    Section("If it doesn’t connect") { ConnectionAdvice() }
+                    Section {
+                        ConnectionAdvice()
+                    } header: {
+                        Text("If it doesn’t connect").foregroundStyle(Self.quietText)
+                    }
                 }
                 Section {
                     Button("Use a Different Monitor") { isChanging = true }
@@ -50,6 +54,15 @@ struct MonitorSheet: View {
                     .navigationTitle("Find a Monitor")
                     .onDisappear { model.monitor.stopSearch() }
             }
+        }
+    }
+
+    /// Quieter than the main text, but darker than the system's grey, which is hard to read.
+    private static let quietText = Color.primary.opacity(0.7)
+
+    private func row(_ title: String, _ value: String) -> some View {
+        LabeledContent(title) {
+            Text(value).foregroundStyle(Self.quietText)
         }
     }
 }
