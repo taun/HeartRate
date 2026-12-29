@@ -4,6 +4,8 @@ An iPhone and iPad app that shows the heart rate from a Bluetooth chest strap: n
 It was made for a Polar H10 and works with any strap that has the standard Bluetooth Heart Rate Service. There is no
 account and it never uses the internet.
 
+[Get it on the App Store](https://apps.apple.com/app/just-heart-rate/id6851873204): free, in the U.S. and Canada.
+
 ## Put it on a device
 
 1. Run `xcodegen generate`, then open `HeartRate.xcodeproj` in Xcode.
